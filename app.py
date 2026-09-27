@@ -21,6 +21,12 @@ if database_url:
     # Render/Heroku ship postgres:// but SQLAlchemy 1.4+ needs postgresql://
     if database_url.startswith("postgres://"):
         database_url = database_url.replace("postgres://", "postgresql://", 1)
+    # Name the driver. SQLAlchemy 2.1 changed what a bare postgresql:// URL
+    # resolves to (psycopg2 -> psycopg 3); we install psycopg2-binary. This
+    # site is on SQLite today, so this only matters the day a DATABASE_URL is
+    # added -- which is exactly when nobody will remember this was a trap.
+    if database_url.startswith("postgresql://"):
+        database_url = database_url.replace("postgresql://", "postgresql+psycopg2://", 1)
     app.config["SQLALCHEMY_DATABASE_URI"] = database_url
 else:
     db_path = os.path.join(os.path.dirname(__file__), "local.db")

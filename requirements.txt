@@ -1,7 +1,16 @@
-flask
-flask-sqlalchemy
-psycopg2-binary
-gunicorn
-markdown
-python-dotenv
-requests
+# Version caps added 27 Sep 2026. Everything here used to float, which means a
+# build could pick up a new major at any time with no code change. That is not
+# hypothetical: SQLAlchemy 2.1 shipped on 24 Sep 2026 and changed the default
+# postgresql:// driver from psycopg2 to psycopg 3, which took the Majestic
+# Lodge site offline for two days. This site runs on SQLite so it dodged that
+# one, but the exposure was identical.
+#
+# Caps are at the major boundary, so patches and minors still come through.
+Flask>=3.1,<4
+Flask-SQLAlchemy>=3.1,<4
+SQLAlchemy>=2.0.16,<2.1
+psycopg2-binary>=2.9,<3
+gunicorn>=23,<24
+markdown>=3.5,<4
+python-dotenv>=1,<2
+requests>=2.32,<3
