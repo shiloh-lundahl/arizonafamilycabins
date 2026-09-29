@@ -337,6 +337,25 @@ def subscribe():
     email = request.form.get("email", "").strip().lower()
     first_name = request.form.get("first_name", "").strip()
 
+    # No human reads the band and types an address in under two seconds. Same
+    # threshold and same silent-accept as the contact form, so a bot gets no
+    # feedback telling it what tripped.
+    try:
+        if 0 <= (time.time() - float(request.form.get("form_loaded_at"))) < 2.0:
+            print("[vip-list] DISCARDED — submitted in under 2s (bot)", flush=True)
+            return _safe_redirect_back(subscribed=1)
+    except (TypeError, ValueError):
+        pass  # missing or garbled timestamp is not itself suspicious
+
+    # A name in a script that cannot be English or Spanish, or a name carrying a
+    # URL, is not a person joining a cabin mailing list.
+    if _is_non_latin(first_name):
+        print("[vip-list] DISCARDED — non-Latin script in name", flush=True)
+        return _safe_redirect_back(subscribed=1)
+    if URL_RE.search(first_name):
+        print("[vip-list] DISCARDED — link in name field", flush=True)
+        return _safe_redirect_back(subscribed=1)
+
     if "@" not in email or "." not in email.split("@")[-1] or len(email) > 200:
         return _safe_redirect_back(error=1)
 
@@ -418,6 +437,26 @@ def _subscribe_to_hubspot(email: str, first_name: str, source_page: str):
         _notify_subscriber_fallback(email, first_name, str(e))
 
 
+def _subscriber_signals(email: str, first_name: str):
+    """Soft signals worth eyeballing before adding someone to the CRM.
+
+    These deliberately do NOT block. Plenty of real people use an address that
+    carries no trace of their name, so treating that as spam would drop genuine
+    subscribers. The point is to put the observation in the notification email
+    so a judgement call takes two seconds instead of a squint.
+    """
+    notes = []
+    local = (email or "").split("@")[0].lower()
+    fn = (first_name or "").strip().lower()
+    if fn and len(fn) > 2 and fn not in local:
+        notes.append("first name does not appear in the address")
+    if fn and " " not in fn and len(fn) > 9:
+        notes.append("run-together name")
+    if (email or "").endswith(".edu"):
+        notes.append(".edu address")
+    return notes
+
+
 def _notify_subscriber_fallback(email: str, first_name: str, reason: str):
     """If HubSpot didn't take the signup, email it so it is never lost.
 
@@ -433,8 +472,10 @@ def _notify_subscriber_fallback(email: str, first_name: str, reason: str):
             f"A visitor joined the VIP email list but HubSpot did not accept it.\n\n"
             f"Email: {email}\n"
             f"Name: {first_name or '(not provided)'}\n"
-            f"Reason: {reason}\n\n"
-            f"Please add them to HubSpot manually.\n",
+            f"Reason: {reason}\n"
+            + (f"Worth checking: {'; '.join(_subscriber_signals(email, first_name))}\n"
+               if _subscriber_signals(email, first_name) else "")
+            + f"\nPlease add them to HubSpot manually.\n",
         )
         print("[vip-list] fallback notification sent", flush=True)
     except Exception as e:

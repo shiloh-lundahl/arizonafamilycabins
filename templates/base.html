@@ -105,6 +105,10 @@
         <p>Be first to hear about open dates, seasonal availability, and VIP-only discounts on both cabins. No spam — just a few emails a year, and you can unsubscribe anytime.</p>
       </div>
       <form class="vip-form" method="POST" action="/subscribe/">
+        {# Time-trap, same as the contact form: a human cannot read this band
+           and type an address in under two seconds. now_ts is set per-request
+           by the context processor. #}
+        <input type="hidden" name="form_loaded_at" value="{{ now_ts }}">
         <label class="visually-hidden" for="vip-first">First name</label>
         <input type="text" id="vip-first" name="first_name" placeholder="First name (optional)" autocomplete="given-name">
         <label class="visually-hidden" for="vip-email">Email address</label>
