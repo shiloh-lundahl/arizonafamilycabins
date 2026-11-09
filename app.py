@@ -206,6 +206,50 @@ def _is_non_latin(*fields):
     return len(NON_LATIN_RE.findall(text)) >= 3
 
 
+# Hard blocks: fingerprints no real guest produces (lead-gen pitches, fake
+# "Google Search Index" notices, the "RobertAdema" price bot). Never emailed.
+SPAM_EMAIL_DOMAIN_WORDS = ("leadgen", "indexregister")
+
+PITCH_PHRASES = (
+    "if i were a real customer", "if i were a customer", "if i were a buyer",
+    "if i were a real buyer", "how soon would i get a call back",
+    "how quickly would i get a call back", "lead called within",
+    "more likely to be reached", "ai voice agent", "our ai picks up",
+    "we make that call for you", "our system makes that call",
+    "search index", "submit your site", "indexregister",
+)
+
+PRICE_WORDS_RE = re.compile(
+    r"\b(price|prices|precio|preu|prezzo|preis|prix|preço|preco|prijs|pris|"
+    r"cena|cenu|hinta|fiyat)\b", re.I)
+
+# "RobertAdema" — 4+ letters before the second capital, so McKenzie,
+# MacDonald and DeShawn never match.
+CAMEL_NAME_RE = re.compile(r"^[A-Z][a-z]{3,}[A-Z][a-z]{2,}$")
+
+
+def _hard_spam_reason(name, email, message):
+    """Return a reason if the submission is certainly spam, else None."""
+    name = (name or "").strip()
+    email = (email or "").strip().lower()
+    msg = (message or "").lower()
+    domain = email.rsplit("@", 1)[-1] if "@" in email else ""
+
+    for word in SPAM_EMAIL_DOMAIN_WORDS:
+        if word in domain:
+            return f"spam email domain: {domain}"
+    # Lookalikes of our own domain, e.g. search-arizonafamilycabins.com.
+    if "arizonafamilycabins" in domain and domain != "arizonafamilycabins.com":
+        return f"lookalike domain: {domain}"
+    for phrase in PITCH_PHRASES:
+        if phrase in msg:
+            return f"sales pitch: {phrase!r}"
+    if (CAMEL_NAME_RE.match(name) and len(re.findall(r"\w+", msg)) <= 12
+            and PRICE_WORDS_RE.search(msg)):
+        return "price bot (run-together name + one-line price question)"
+    return None
+
+
 def _spam_score(name, email, phone, message, form_loaded_at):
     """Return (score, [reasons]). Higher = more likely spam."""
     score, why = 0, []
@@ -278,6 +322,13 @@ def contact_post():
             return redirect(url_for("contact_thanks"))
     except (TypeError, ValueError):
         pass
+
+    hard = _hard_spam_reason(request.form.get("name", ""),
+                             request.form.get("email", ""), msg_in)
+    if hard:
+        print(f"[contact] DISCARDED — {hard} name={request.form.get('name', '')!r} "
+              f"email={request.form.get('email', '')!r}", flush=True)
+        return redirect(url_for("contact_thanks"))
 
     score, why = _spam_score(
         request.form.get("name", ""),
