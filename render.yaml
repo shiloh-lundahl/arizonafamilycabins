@@ -34,8 +34,16 @@ services:
         sync: false
       - key: GMAIL_SMTP_APP_PASSWORD
         sync: false
-      # No DATABASE_URL set on purpose — the app falls back to local SQLite and
-      # reloads all page content from committed files on every startup, so this
-      # site needs no separate (card-required) Postgres database to serve pages.
-      # (The web service itself is on the paid Starter plan so it never sleeps —
-      # only the database was being avoided to skip the card requirement.)
+      # Persistent Postgres (added 2026-11-30, approved by Shiloh, ~$6/mo) so
+      # leads and direct-booking reservations survive restarts/deploys. Page
+      # content is still reloaded from committed files on every startup.
+      - key: DATABASE_URL
+        fromDatabase:
+          name: arizonafamilycabins-db
+          property: connectionString
+
+databases:
+  - name: arizonafamilycabins-db
+    plan: basic-256mb
+    databaseName: arizonafamilycabins
+    user: arizonafamilycabins
