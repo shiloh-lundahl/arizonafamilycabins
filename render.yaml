@@ -39,10 +39,20 @@ services:
       # content is still reloaded from committed files on every startup.
       - key: DATABASE_URL
         fromDatabase:
-          name: arizonafamilycabins-db
+          name: arizonafamilycabins-pg
           property: connectionString
 
 databases:
+  # Live database: 1 GB storage (~$6.30/mo). Storage can only grow, never
+  # shrink, so it starts small; storage autoscaling is on in the dashboard.
+  - name: arizonafamilycabins-pg
+    plan: basic-256mb
+    diskSizeGB: 1
+    databaseName: arizonafamilycabins
+    user: arizonafamilycabins
+  # RETIRING: first database, created 2026-11-30 with a 15 GB default
+  # (~$10.50/mo). No longer used by the site. Delete it in the Render
+  # dashboard (with Shiloh's OK), then remove this entry.
   - name: arizonafamilycabins-db
     plan: basic-256mb
     databaseName: arizonafamilycabins
